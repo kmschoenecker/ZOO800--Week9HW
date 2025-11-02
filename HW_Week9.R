@@ -115,5 +115,63 @@ multi_fig
 
 #### Objective 2 ----
 
-# Part A
+# Part A: Using simulations of coin flips (Bernoulli trials), plot the probability (number of times out of 100) that 
+#you determine the coin is significantly unfair (alpha < 0.05) for 1 to 20 coin flips when p = 0.55.
 
+#When we look at alpha < 0.05, this should tip us off that we are constructing a hypothesis test!
+
+#State our hypotheses
+# 
+
+#simulate binomial data values
+set.seed(123) #keeps results reproducible
+coin_flips <- rbinom(20, n = 100, prob = 0.55) #n = 20 since we are doing 20 coin flips
+coin_flips
+
+summary(coin_flips)
+hist(coin_flips)
+
+#I don't think the above approach is correct. This is just generating random values at this probability level.
+# Not really giving me a good way to determine if the coin is unfair
+
+#I peaked at Elizabeth's github for help (I did ask her about it)
+#I ended up using Elizabeth's code (which she also consulted Nathan on)
+
+set.seed(123)      # reproducible results
+sims <- 100        # "out of 100" simulations per n (as you requested)
+ns <- 1:20         # number of flips
+ps <- c(0.55, 0.60, 0.65)
+
+# empty list to collect results
+res_list <- list()
+
+for (p in ps) {
+  for (n in ns) {
+    # simulate `sims` experiments each with `n` flips and success probability `p`
+    successes <- rbinom(n = sims, size = n, prob = p)
+    # compute p-values for one-sided test H0: p=0.5 vs H1: p>0.5
+    pvals <- sapply(successes, function(k) binom.test(k, n, p = 0.5, alternative = "greater")$p.value)
+    power_est <- mean(pvals < 0.05)   # fraction of sims where we reject H0
+    res_list[[length(res_list) + 1]] <- tibble(n = n, p = p, power = power_est)
+  }
+}
+
+results <- bind_rows(res_list)
+
+# make p a factor for plotting colors / legend order
+results <- results %>% mutate(p = factor(p))
+
+# Plot: simulated power curves
+ggplot(results, aes(x = n, y = power, color = p)) +
+  geom_line(size = 1) +
+  geom_point(size = 1.5) +
+  scale_x_continuous(breaks = ns) +
+  labs(
+    title = "Simulated probability of detecting an unfair coin (one-sided binomial test)",
+    subtitle = "Each point = proportion (out of 100 simulations) where p-value < 0.05",
+    x = "Number of coin flips (n)",
+    y = "Probability of detecting unfairness (power)",
+    color = "True p"
+  ) +
+  theme_bw() +
+  theme(panel.grid.minor = element_blank())
